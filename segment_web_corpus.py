@@ -13,6 +13,7 @@ from wtpsplit import SaT
 
 BASE_PATH: Path = Path("/run/media/yunus/HDD_5TB/data/NLP/vngrs-web-corpus/data/")
 STATE_NAME: str = "state.json"
+AUTOSAVE_FREQ = 2048  # Autosave per this amount of rows
 
 
 def extract_sentences_sat(
@@ -172,6 +173,7 @@ def main():
         loop: tqdm = tqdm(total=len(source_df), initial=start_row)
         loop.set_description_str(parquet_path.name)
         row_index: int = start_row
+        processed_rows: int = 0
 
         try:
             while row_index < len(source_df):
@@ -189,9 +191,17 @@ def main():
                     all_categories += [category] * sentences.__len__()
                     total_sentences += sentences.__len__()
 
+                processed_rows += len(chunk)
                 row_index += len(chunk)
+
+                if not args.no_save and processed_rows >= AUTOSAVE_FREQ:
+                    processed_rows = 0
+                    write_output(output_path, all_sentences, all_sources, all_categories)
+                    save_state(output_dir, parquet_path.name, row_index)
+
                 loop.update(len(chunk))
                 loop.set_postfix(sentences=total_sentences)
+
         except KeyboardInterrupt:
             loop.close()
             if not args.no_save:
